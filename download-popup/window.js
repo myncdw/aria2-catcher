@@ -1,6 +1,6 @@
 /*
  * download-popup/window.js —— 下载方式选择弹窗（浏览器窗口形式）
- * 功能：展示/编辑文件名（P-01）、展示链接（P-02）、三按钮（P-03/P-04/P-07）、
+ * 功能：展示/编辑文件名（P-01）、展示链接（P-02）、动态下载器按钮 + 保存按钮（P-03/P-04/P-07）、
  *       关闭即取消（P-06）、点击后执行下载（P-05/P-08）、RPC 失败提示（R-06）
  */
 
@@ -30,26 +30,34 @@ async function init() {
   urlInput.value = info.url || "";
   urlInput.title = info.url || "";
 
-  // P-04：按钮文字读取自定义名称
-  $("btnDl1").textContent = (cfg.downloader1 && cfg.downloader1.name) || "下载器1";
-  $("btnDl2").textContent = (cfg.downloader2 && cfg.downloader2.name) || "下载器2";
-
-  // P-07：未配置完整的下载器按钮置灰禁用；未启用的下载器按钮直接隐藏
-  if (!isDownloaderConfigured(cfg.downloader1)) {
-    $("btnDl1").disabled = true;
-    $("btnDl1").title = "请先在设置中配置下载器1";
-  }
-  if (!isDownloaderEnabled(cfg.downloader2)) {
-    // 下载器2 未启用：隐藏按钮，剩余两个按钮自动拉长
-    $("btnDl2").style.display = "none";
-  } else if (!isDownloaderConfigured(cfg.downloader2)) {
-    $("btnDl2").disabled = true;
-    $("btnDl2").title = "请先在设置中配置下载器2";
-  }
+  // P-03 / P-04 / P-07：按配置动态生成下载器按钮
+  buildDownloaderButtons(cfg);
 
   bindEvents();
   // 渲染完成后按内容高度自适应弹窗大小（避免下方空白）
   fitWindowHeight();
+}
+
+// 动态生成下载器按钮（按配置顺序排列，位于“保存”按钮之前）
+function buildDownloaderButtons(config) {
+  const actions = $("actions");
+  const saveBtn = $("btnSave");
+  const list = (config && Array.isArray(config.downloaders)) ? config.downloaders : [];
+
+  list.forEach((d) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn primary dl-btn";
+    btn.dataset.downloaderId = d.id;
+    btn.textContent = d.name || "下载器";
+    // 未配置完整的下载器按钮置灰禁用
+    if (!isDownloaderConfigured(d)) {
+      btn.disabled = true;
+      btn.title = "请先在设置中配置「" + (d.name || "下载器") + "」";
+    }
+    btn.addEventListener("click", () => doAction("dl", d.id));
+    actions.insertBefore(btn, saveBtn);
+  });
 }
 
 // 根据内容实际高度动态调整弹窗窗口高度
@@ -72,8 +80,6 @@ async function fitWindowHeight() {
 function bindEvents() {
   $("btnClose").addEventListener("click", cancel);
   $("btnSave").addEventListener("click", () => doAction("save"));
-  $("btnDl1").addEventListener("click", () => doAction("dl", 1));
-  $("btnDl2").addEventListener("click", () => doAction("dl", 2));
   $("btnCopy").addEventListener("click", copyUrl);
   $("btnToggleError").addEventListener("click", toggleErrorDetail);
 
@@ -89,7 +95,7 @@ function bindEvents() {
 }
 
 // 执行下载动作（P-05 / P-08）
-async function doAction(action, downloader) {
+async function doAction(action, downloaderId) {
   if (busy) return;
   const filename = $("filename").value.trim();
 
@@ -98,7 +104,7 @@ async function doAction(action, downloader) {
     msg.action = "save";
   } else {
     msg.action = "download";
-    msg.downloader = downloader;
+    msg.downloaderId = downloaderId;
   }
 
   setBusy(true, action === "save" ? "正在保存到浏览器..." : "正在调用 Aria2 RPC...");
@@ -131,13 +137,14 @@ function setBusy(val, text) {
   } else {
     status.classList.add("hidden");
   }
-  ["btnDl1", "btnDl2", "btnSave", "btnClose", "btnCopy"].forEach((id) => {
-    $(id).disabled = val;
-  });
+  const controls = document.querySelectorAll("#actions .btn");
+  controls.forEach((el) => { el.disabled = val; });
+  $("btnClose").disabled = val;
+  $("btnCopy").disabled = val;
 }
 
 function disableActions() {
-  ["btnDl1", "btnDl2", "btnSave"].forEach((id) => { $(id).disabled = true; });
+  document.querySelectorAll("#actions .btn").forEach((el) => { el.disabled = true; });
 }
 
 function showError(message) {

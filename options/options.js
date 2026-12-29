@@ -1,7 +1,7 @@
 /*
  * options/options.js —— 设置页逻辑
- * 功能：双下载器配置（S-02/S-03）、杂项配置（S-04）、保存（S-05）、
- *       恢复默认（S-06）、输入校验（S-07）、深色模式（DARK-01/02/03）
+ * 功能：动态多下载器配置（添加/删除，至少保留一个）、杂项配置、
+ *       保存、恢复默认、输入校验、深色模式
  */
 
 document.addEventListener("DOMContentLoaded", init);
@@ -19,9 +19,10 @@ async function init() {
     applyTheme($("darkMode").checked);
   });
 
-  // 下载器2 启用开关：关闭时禁用其配置字段
-  $("d2_enabled").addEventListener("change", () => {
-    setD2Disabled(!$("d2_enabled").checked);
+  // 添加下载器
+  $("btnAddDownloader").addEventListener("click", () => {
+    const index = $("downloaderList").children.length + 1;
+    addCard(createDownloader(index));
   });
 
   $("btnSave").addEventListener("click", save);
@@ -30,50 +31,96 @@ async function init() {
 
 // 将配置填充到表单
 function populate(cfg) {
-  $("d1_name").value = cfg.downloader1.name;
-  $("d1_protocol").value = cfg.downloader1.protocol;
-  $("d1_host").value = cfg.downloader1.host;
-  $("d1_port").value = cfg.downloader1.port;
-  $("d1_path").value = cfg.downloader1.path;
-  $("d1_secret").value = cfg.downloader1.secret;
-
-  $("d2_enabled").checked = cfg.downloader2.enabled !== false;
-  $("d2_name").value = cfg.downloader2.name;
-  $("d2_protocol").value = cfg.downloader2.protocol;
-  $("d2_host").value = cfg.downloader2.host;
-  $("d2_port").value = cfg.downloader2.port;
-  $("d2_path").value = cfg.downloader2.path;
-  $("d2_secret").value = cfg.downloader2.secret;
+  const list = (Array.isArray(cfg.downloaders) && cfg.downloaders.length)
+    ? cfg.downloaders
+    : [createDownloader(1)];
+  renderDownloaders(list);
 
   $("darkMode").checked = !!cfg.darkMode;
   $("notifyOnComplete").checked = !!cfg.notifyOnComplete;
   $("popupType").value = cfg.popupType;
-
-  setD2Disabled(!$("d2_enabled").checked);
 }
 
-// 切换下载器2 配置字段的禁用状态
-function setD2Disabled(disabled) {
-  $("card-d2").classList.toggle("disabled", disabled);
-  ["d2_name", "d2_protocol", "d2_host", "d2_port", "d2_path", "d2_secret"].forEach((id) => {
-    $(id).disabled = disabled;
+// 渲染下载器列表
+function renderDownloaders(list) {
+  const container = $("downloaderList");
+  container.textContent = "";
+  list.forEach((d) => addCard(d));
+  refreshDownloaders();
+}
+
+// 追加一个下载器卡片
+function addCard(data) {
+  const container = $("downloaderList");
+  const card = $("downloaderTemplate").content.firstElementChild.cloneNode(true);
+  const id = (data && typeof data.id === "string" && data.id.trim() !== "")
+    ? data.id.trim()
+    : generateDownloaderId();
+
+  card.dataset.id = id;
+  card.querySelector('[data-field="name"]').value = data.name || "";
+  card.querySelector('[data-field="protocol"]').value = data.protocol || "http";
+  card.querySelector('[data-field="host"]').value = data.host || "";
+  card.querySelector('[data-field="port"]').value =
+    (data.port === undefined || data.port === null) ? "" : data.port;
+  card.querySelector('[data-field="path"]').value = data.path || "jsonrpc";
+  card.querySelector('[data-field="secret"]').value = data.secret || "";
+
+  // 关联 label 与输入框，便于点击标签聚焦
+  card.querySelectorAll("[data-field]").forEach((input) => {
+    const field = input.dataset.field;
+    input.id = "f-" + id + "-" + field;
+    const label = card.querySelector('[data-label="' + field + '"]');
+    if (label) label.htmlFor = input.id;
+  });
+
+  card.querySelector(".remove-downloader").addEventListener("click", () => {
+    if (container.children.length <= 1) {
+      showToast("至少保留一个下载器", "err");
+      return;
+    }
+    card.remove();
+    refreshDownloaders();
+  });
+
+  container.appendChild(card);
+  refreshDownloaders();
+  return card;
+}
+
+// 更新序号与删除按钮状态（至少保留一个下载器）
+function refreshDownloaders() {
+  const cards = Array.from($("downloaderList").children);
+  cards.forEach((card, i) => {
+    const title = card.querySelector(".downloader-title");
+    if (title) title.textContent = "下载器 " + (i + 1);
+    const btn = card.querySelector(".remove-downloader");
+    if (btn) {
+      const onlyOne = cards.length <= 1;
+      btn.disabled = onlyOne;
+      btn.title = onlyOne ? "至少保留一个下载器" : "删除该下载器";
+    }
   });
 }
 
-// 从表单读取某个下载器配置
-function readDownloader(n) {
+// 读取单个下载器卡片
+function readCard(card, index) {
+  const val = (field) => {
+    const el = card.querySelector('[data-field="' + field + '"]');
+    return el ? el.value : "";
+  };
   return {
-    enabled: n === 2 ? $("d2_enabled").checked : true,
-    name: $("d" + n + "_name").value.trim() || "下载器" + n,
-    protocol: $("d" + n + "_protocol").value,
-    host: $("d" + n + "_host").value.trim(),
-    port: $("d" + n + "_port").value.trim(),
-    path: $("d" + n + "_path").value.trim() || "jsonrpc",
-    secret: $("d" + n + "_secret").value.trim()
+    id: card.dataset.id,
+    name: val("name").trim() || "下载器" + (index + 1),
+    protocol: val("protocol"),
+    host: val("host").trim(),
+    port: val("port").trim(),
+    path: val("path").trim() || "jsonrpc",
+    secret: val("secret").trim()
   };
 }
 
-// ---------- 输入校验（S-07） ----------
+// ---------- 输入校验 ----------
 const HOST_RE =
   /^(?=.{1,253}$)([a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?\.)*[a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?$/;
 
@@ -97,42 +144,54 @@ function isValidPath(path) {
   return p !== "" && !/\.\./.test(p) && !/[\\\s?#]/.test(p);
 }
 
-function validateDownloader(n, errors) {
-  const d = readDownloader(n);
+function validateCard(card, index, errors) {
+  const d = readCard(card, index);
+  const hint = card.querySelector(".hint");
+  if (hint) hint.textContent = "";
+  const prefix = "下载器" + (index + 1) + "：";
+
   const mark = (field, msg) => {
-    $(field).classList.add("error");
-    errors.push("下载器" + n + "：" + msg);
+    const el = card.querySelector('[data-field="' + field + '"]');
+    if (el) el.classList.add("error");
+    errors.push(prefix + msg);
+    if (hint && !hint.textContent) hint.textContent = msg;
   };
 
   if (!d.host) {
-    mark("d" + n + "_host", "地址不能为空");
+    mark("host", "地址不能为空");
   } else if (!isValidHost(d.host)) {
-    mark("d" + n + "_host", "地址格式无效（IPv4 / IPv6 / 域名）");
+    mark("host", "地址格式无效（IPv4 / IPv6 / 域名）");
   }
 
   if (!isValidPort(d.port)) {
-    mark("d" + n + "_port", "端口需为 1-65535");
+    mark("port", "端口需为 1-65535");
   }
 
   if (!isValidPath(d.path)) {
-    mark("d" + n + "_path", "路径不能为空且不能包含 ../ 或 \\ 等特殊字符");
+    mark("path", "路径不能为空且不能包含 ../ 或 \\ 等特殊字符");
   }
   return d;
 }
 
 function clearErrors() {
-  document.querySelectorAll(".row input").forEach((el) => el.classList.remove("error"));
-  ["d1_hint", "d2_hint"].forEach((id) => { $(id).textContent = ""; });
+  document.querySelectorAll(".downloader-item [data-field].error").forEach((el) => {
+    el.classList.remove("error");
+  });
+  document.querySelectorAll(".downloader-item .hint").forEach((el) => {
+    el.textContent = "";
+  });
 }
 
 // ---------- 保存 ----------
 async function save() {
   clearErrors();
   const errors = [];
-  const d1 = validateDownloader(1, errors);
-  const d2Enabled = $("d2_enabled").checked;
-  // 下载器2 未启用时跳过其字段校验（返回值已含 enabled 字段）
-  const d2 = d2Enabled ? validateDownloader(2, errors) : readDownloader(2);
+  const cards = Array.from($("downloaderList").children);
+  if (cards.length === 0) {
+    showToast("至少保留一个下载器", "err");
+    return;
+  }
+  const downloaders = cards.map((card, i) => validateCard(card, i, errors));
 
   if (errors.length) {
     showToast(errors.join("；"), "err");
@@ -141,8 +200,7 @@ async function save() {
 
   const cfg = {
     enabled: (loadedCfg && loadedCfg.enabled !== undefined) ? loadedCfg.enabled : true,
-    downloader1: d1,
-    downloader2: d2,
+    downloaders: downloaders,
     darkMode: $("darkMode").checked,
     notifyOnComplete: $("notifyOnComplete").checked,
     popupType: $("popupType").value
@@ -154,9 +212,9 @@ async function save() {
   showToast("保存成功", "ok");
 }
 
-// ---------- 恢复默认（S-06） ----------
+// ---------- 恢复默认 ----------
 function resetAll() {
-  const defaults = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  const defaults = normalizeConfig(DEFAULT_CONFIG);
   defaults.enabled = (loadedCfg && loadedCfg.enabled !== undefined) ? loadedCfg.enabled : true;
   populate(defaults);
   applyTheme(defaults.darkMode);

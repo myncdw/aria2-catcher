@@ -215,8 +215,17 @@ async function handleDownloadAction(msg) {
     }
   }
 
-  // 下载器1 / 下载器2
-  const dl = msg.downloader === 2 ? cfg.downloader2 : cfg.downloader1;
+  // 动态下载器：优先按 id 匹配，兼容旧消息的序号写法
+  const list = Array.isArray(cfg.downloaders) ? cfg.downloaders : [];
+  let dl = null;
+  if (typeof msg.downloaderId === "string") {
+    dl = list.find((d) => d.id === msg.downloaderId) || null;
+  } else if (typeof msg.downloader === "number") {
+    dl = list[msg.downloader - 1] || null;
+  }
+  if (!dl) {
+    return { ok: false, error: "所选下载器不存在，请检查设置。" };
+  }
   if (!isDownloaderConfigured(dl)) {
     return { ok: false, error: "下载器未配置完整，请先在设置中配置。" };
   }

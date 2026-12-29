@@ -55,11 +55,6 @@ h1 {
   margin-bottom: 16px;
 }
 
-/* 下载器2 未启用时整体淡化（字段已在 JS 中禁用，开关仍可点击） */
-#card-d2.disabled {
-  opacity: 0.55;
-}
-
 .card h2 {
   font-size: 13px;
   color: var(--muted);
@@ -205,3 +200,53 @@ h1 {
 .toast.ok { background: var(--toast-ok); }
 .toast.err { background: var(--toast-err); }
 .hidden { display: none; }
+
+/* 下载器列表（动态增删） */
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.card-head h2 { margin: 0; }
+
+.downloader-item {
+  padding: 2px 0 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.downloader-item:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.downloader-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.downloader-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0;
+}
+
+.btn.small {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.remove-downloader:not(:disabled):hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.remove-downloader:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

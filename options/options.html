@@ -9,67 +9,13 @@
   <div class="page">
     <h1>⚙ Aria2 Catcher - 设置</h1>
 
-    <!-- 下载器1 -->
-    <section class="card" id="card-d1">
-      <h2>── 下载器1 ──</h2>
-      <div class="row">
-        <label for="d1_name">名称</label>
-        <input id="d1_name" type="text" placeholder="下载器1">
+    <!-- 下载器列表（动态增删，至少保留一个） -->
+    <section class="card" id="card-downloaders">
+      <div class="card-head">
+        <h2>── 下载器 ──</h2>
+        <button id="btnAddDownloader" class="btn small" type="button">＋ 添加下载器</button>
       </div>
-      <div class="row address">
-        <label for="d1_protocol">地址</label>
-        <select id="d1_protocol">
-          <option value="http">HTTP</option>
-          <option value="https">HTTPS</option>
-          <option value="ws">WebSocket</option>
-          <option value="wss">WebSocket Secure</option>
-        </select>
-        <input id="d1_host" type="text" placeholder="IP / 域名" autocomplete="off">
-        <span class="sep">:</span>
-        <input id="d1_port" type="text" inputmode="numeric" placeholder="端口" autocomplete="off">
-        <span class="sep">/</span>
-        <input id="d1_path" type="text" placeholder="jsonrpc" autocomplete="off">
-      </div>
-      <div class="row">
-        <label for="d1_secret">密钥</label>
-        <input id="d1_secret" type="password" placeholder="可选" autocomplete="new-password">
-      </div>
-      <div class="hint" id="d1_hint"></div>
-    </section>
-
-    <!-- 下载器2 -->
-    <section class="card" id="card-d2">
-      <h2>── 下载器2 ──</h2>
-      <label class="row switch-row">
-        <span class="switch-name">启用</span>
-        <span class="switch">
-          <input type="checkbox" id="d2_enabled">
-          <span class="slider"></span>
-        </span>
-      </label>
-      <div class="row">
-        <label for="d2_name">名称</label>
-        <input id="d2_name" type="text" placeholder="下载器2">
-      </div>
-      <div class="row address">
-        <label for="d2_protocol">地址</label>
-        <select id="d2_protocol">
-          <option value="http">HTTP</option>
-          <option value="https">HTTPS</option>
-          <option value="ws">WebSocket</option>
-          <option value="wss">WebSocket Secure</option>
-        </select>
-        <input id="d2_host" type="text" placeholder="IP / 域名" autocomplete="off">
-        <span class="sep">:</span>
-        <input id="d2_port" type="text" inputmode="numeric" placeholder="端口" autocomplete="off">
-        <span class="sep">/</span>
-        <input id="d2_path" type="text" placeholder="jsonrpc" autocomplete="off">
-      </div>
-      <div class="row">
-        <label for="d2_secret">密钥</label>
-        <input id="d2_secret" type="password" placeholder="可选" autocomplete="new-password">
-      </div>
-      <div class="hint" id="d2_hint"></div>
+      <div id="downloaderList"></div>
     </section>
 
     <!-- 杂项 -->
@@ -105,6 +51,39 @@
 
     <div id="toast" class="toast hidden"></div>
   </div>
+
+  <!-- 单个下载器卡片模板 -->
+  <template id="downloaderTemplate">
+    <section class="downloader-item">
+      <div class="downloader-head">
+        <h3 class="downloader-title"></h3>
+        <button class="btn small remove-downloader" type="button">删除</button>
+      </div>
+      <div class="row">
+        <label data-label="name">名称</label>
+        <input data-field="name" type="text" placeholder="下载器" autocomplete="off">
+      </div>
+      <div class="row address">
+        <label data-label="protocol">地址</label>
+        <select data-field="protocol">
+          <option value="http">HTTP</option>
+          <option value="https">HTTPS</option>
+          <option value="ws">WebSocket</option>
+          <option value="wss">WebSocket Secure</option>
+        </select>
+        <input data-field="host" type="text" placeholder="IP / 域名" autocomplete="off">
+        <span class="sep">:</span>
+        <input data-field="port" type="text" inputmode="numeric" placeholder="端口" autocomplete="off">
+        <span class="sep">/</span>
+        <input data-field="path" type="text" placeholder="jsonrpc" autocomplete="off">
+      </div>
+      <div class="row">
+        <label data-label="secret">密钥</label>
+        <input data-field="secret" type="password" placeholder="可选" autocomplete="new-password">
+      </div>
+      <div class="hint"></div>
+    </section>
+  </template>
 
   <script src="../lib/defaults.js"></script>
   <script src="options.js"></script>

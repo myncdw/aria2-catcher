@@ -80,9 +80,10 @@
       border-radius: 6px; font-size: 12px; color: var(--text);
       white-space: pre-wrap; word-break: break-all; max-height: 140px; overflow: auto;
     }
-    .actions { display: flex; gap: 8px; margin-top: 2px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
     .btn {
-      flex: 1; border: 1px solid var(--border); background: var(--btnBg); color: var(--text);
+      flex: 1 1 auto; min-width: 84px; white-space: nowrap;
+      border: 1px solid var(--border); background: var(--btnBg); color: var(--text);
       border-radius: 8px; padding: 9px 0; font-size: 13px; cursor: pointer;
       transition: filter .12s;
     }
@@ -135,11 +136,7 @@
 
   // 用 DOM API 构建覆盖层（避免 innerHTML，满足 AMO 审核要求）
   function buildOverlay(cfg) {
-    const name1 = (cfg.downloader1 && cfg.downloader1.name) || "下载器1";
-    const name2 = (cfg.downloader2 && cfg.downloader2.name) || "下载器2";
-    const d1ok = isConfigured(cfg.downloader1);
-    const d2ok = isConfigured(cfg.downloader2);
-    const d2Enabled = isEnabled(cfg.downloader2);
+    const list = (cfg && Array.isArray(cfg.downloaders)) ? cfg.downloaders : [];
 
     const el = (tag, cls, text) => {
       const e = document.createElement(tag);
@@ -194,16 +191,17 @@
     card.appendChild(errorBox);
 
     const actions = el("div", "actions");
-    const dl1 = el("button", "btn primary dl1", name1);
-    if (!d1ok) { dl1.disabled = true; dl1.title = "请先在设置中配置下载器1"; }
-    actions.appendChild(dl1);
 
-    // 下载器2 未启用时隐藏其按钮，剩余两个按钮自动拉长
-    if (d2Enabled) {
-      const dl2 = el("button", "btn primary dl2", name2);
-      if (!d2ok) { dl2.disabled = true; dl2.title = "请先在设置中配置下载器2"; }
-      actions.appendChild(dl2);
-    }
+    // 按配置顺序动态生成下载器按钮
+    list.forEach((d) => {
+      const btn = el("button", "btn primary dl-btn", d.name || "下载器");
+      btn.dataset.downloaderId = d.id;
+      if (!isConfigured(d)) {
+        btn.disabled = true;
+        btn.title = "请先在设置中配置「" + (d.name || "下载器") + "」";
+      }
+      actions.appendChild(btn);
+    });
 
     actions.appendChild(el("button", "btn save", "保存"));
     card.appendChild(actions);
@@ -215,8 +213,6 @@
   function bindEvents(shadow) {
     const close = shadow.querySelector(".close");
     const save = shadow.querySelector(".save");
-    const dl1 = shadow.querySelector(".dl1");
-    const dl2 = shadow.querySelector(".dl2");
     const copy = shadow.querySelector(".copy");
     const toggle = shadow.querySelector(".error-toggle");
     const backdrop = shadow.querySelector(".backdrop");
@@ -224,8 +220,9 @@
     close.addEventListener("click", () => removeOverlay(true));
     backdrop.addEventListener("click", () => removeOverlay(true)); // P-06 点击外部
     save.addEventListener("click", () => doAction("save"));
-    dl1.addEventListener("click", () => doAction("dl", 1));
-    dl2.addEventListener("click", () => doAction("dl", 2));
+    shadow.querySelectorAll(".dl-btn").forEach((btn) => {
+      btn.addEventListener("click", () => doAction("dl", btn.dataset.downloaderId));
+    });
     copy.addEventListener("click", () => copyUrl(shadow));
     toggle.addEventListener("click", () => {
       const el = shadow.querySelector(".error-detail");
@@ -241,7 +238,7 @@
     }
   }
 
-  async function doAction(action, downloader) {
+  async function doAction(action, downloaderId) {
     if (busy || !overlay) return;
     const shadow = overlay.shadowRoot;
     const filename = shadow.querySelector(".filename").value.trim();
@@ -251,7 +248,7 @@
       msg.action = "save";
     } else {
       msg.action = "download";
-      msg.downloader = downloader;
+      msg.downloaderId = downloaderId;
     }
 
     setBusy(shadow, true, action === "save" ? "正在保存到浏览器..." : "正在调用 Aria2 RPC...");
@@ -336,13 +333,8 @@
     });
   }
 
-  function isEnabled(d) {
-    return !(d && d.enabled === false);
-  }
-
   function isConfigured(d) {
     if (!d) return false;
-    if (d.enabled === false) return false; // 未启用的下载器视为未配置
     const host = (d.host || "").trim();
     const port = Number(d.port);
     return host !== "" &&
